@@ -58,8 +58,52 @@ static void usage(const char *prog)
  */
 static void access_cache(uint64_t addr)
 {
-    (void)addr;
-    (void)tick;
+    /* 1. 提取组索引和标记位，找到对应的组 */
+    uint64_t block = (b == 64) ? 0 : (addr >> b);
+    uint64_t set_index = block & ((1ULL << s) - 1);
+    uint64_t tag = block >> s;
+    line_t *set = &cache[(size_t)set_index * E];
+
+    tick++;
+
+    /* 2. 遍历该组，判断是否命中 */
+    for (int i = 0; i < E; i++) {
+        if (set[i].valid && set[i].tag == tag) {
+            hits++;
+            set[i].last_used = tick;
+            if (verbose)
+                printf(" hit");
+            return;
+        }
+    }
+
+    /* 3. 未命中 */
+    misses++;
+    if (verbose)
+        printf(" miss");
+
+    /* 4. 寻找空闲行或最久未访问的行 */
+    int target = 0;
+    for (int i = 0; i < E; i++) {
+        if (!set[i].valid) {
+            target = i;
+            break;
+        }
+        if (set[i].last_used < set[target].last_used)
+            target = i;
+    }
+
+    /* 5. 如果目标行已经有效，则发生替换 */
+    if (set[target].valid) {
+        evictions++;
+        if (verbose)
+            printf(" eviction");
+    }
+
+    /* 6. 将新块装入目标行 */
+    set[target].valid = 1;
+    set[target].tag = tag;
+    set[target].last_used = tick;
 }
 
 /* replay - run every data access in the trace through the cache */

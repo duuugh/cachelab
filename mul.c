@@ -20,9 +20,49 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
  *     C starts out holding garbage, so every element of C must be written.
  */
 char mul_submit_desc[] = "Multiply submission";
-void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
+
+void mul_submit(int M, int N, int A[N][M],
+                int B[M][N], int C[N][N])
 {
+    int i, j, k, r, l;
+    int a0, a1, a2, bv;
+
+    /* 将C划分为3×4的小块 */
+    for (i = 0; i < N; i += 3) {
+        for (j = 0; j < N; j += 4) {
+
+            /* 初始化当前小块的12个部分和 */
+            int sum[3][4] = {{0}};
+
+            /* 计算当前小块 */
+            for (k = 0; k < M; k++) {
+
+                /* 读取A中同一列的3个元素 */
+                a0 = A[i][k];
+                a1 = (i+1 < N) ? A[i+1][k] : 0;
+                a2 = (i+2 < N) ? A[i+2][k] : 0;
+
+                /* 按行读取B中的4个元素 */
+                for (l = 0; l < 4 && j+l < N; l++) {
+                    bv = B[k][j+l];
+
+                    /* 每个B元素参与3次乘加 */
+                    sum[0][l] += a0 * bv;
+                    sum[1][l] += a1 * bv;
+                    sum[2][l] += a2 * bv;
+                }
+            }
+
+            /* 将计算完成的小块统一写入C */
+            for (r = 0; r < 3 && i+r < N; r++) {
+                for (l = 0; l < 4 && j+l < N; l++) {
+                    C[i+r][j+l] = sum[r][l];
+                }
+            }
+        }
+    }
 }
+
 
 /*
  * mul - A simple baseline multiply function, not optimized for the cache.
